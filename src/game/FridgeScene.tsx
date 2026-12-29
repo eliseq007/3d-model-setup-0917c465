@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import { softenCharacter } from "./characterLight";
 import { eliseModel, fridgeSceneModel } from "./assets";
 import { ROOM_SCALE } from "./sim/collision";
 import type { Story } from "./sim/story";
@@ -56,6 +57,7 @@ export function FridgeScene({
 
   useLayoutEffect(() => {
     // It is the same character mesh, so it wears the playable model's textures instead of a second copy.
+    softenCharacter(elise.scene);
     let skin: THREE.Material | THREE.Material[] | null = null;
     elise.scene.traverse((o) => {
       if ((o as THREE.SkinnedMesh).isSkinnedMesh) skin ??= (o as THREE.SkinnedMesh).material;

@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import { softenCharacter } from "./characterLight";
 import { friendModel } from "./assets";
 import { FRIEND_ROOM, standAdvance, type Friend as FriendState } from "./sim/friend";
 import type { PlayerState } from "./sim/player";
@@ -73,6 +74,7 @@ export function Friend({
   const current = useRef<THREE.AnimationAction | null>(null);
 
   useLayoutEffect(() => {
+    softenCharacter(scene);
     scene.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) {
         o.castShadow = true;

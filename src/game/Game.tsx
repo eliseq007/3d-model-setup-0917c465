@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Environment, Lightformer, useGLTF } from "@react-three/drei";
+import { softenCharacter } from "./characterLight";
 import { Bloom, EffectComposer, N8AO, ToneMapping, Vignette } from "@react-three/postprocessing";
 import { ToneMappingMode } from "postprocessing";
 import * as THREE from "three";
@@ -203,6 +204,7 @@ function Cashier({ game, visible }: { game: GameState; visible: boolean }) {
   const { scene, animations } = useGLTF(cashierModel.url);
   const mixer = useMemo(() => new THREE.AnimationMixer(scene), [scene]);
   useLayoutEffect(() => {
+    softenCharacter(scene);
     scene.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) {
         o.castShadow = true;
@@ -267,6 +269,7 @@ function Player({ game, outfit }: { game: GameState; outfit: OutfitId }) {
   const current = useRef<THREE.AnimationAction | null>(null);
 
   useLayoutEffect(() => {
+    softenCharacter(rig.model);
     rig.model.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) {
         o.castShadow = true;

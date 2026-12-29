@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import * as THREE from "three";
+import { softenCharacter } from "./characterLight";
 import { eliseModel, closetSceneModel } from "./assets";
 import { ROOM_SCALE } from "./sim/collision";
 import { CLOSET_CLIP_SECONDS, type Closet } from "./sim/closet";
@@ -62,6 +63,7 @@ export function ClosetScene({
 
   useLayoutEffect(() => {
     // It is the same character mesh, so it wears the playable model's textures instead of a second copy.
+    softenCharacter(elise.scene);
     let skin: THREE.Material | THREE.Material[] | null = null;
     elise.scene.traverse((o) => {
       if ((o as THREE.SkinnedMesh).isSkinnedMesh) skin ??= (o as THREE.SkinnedMesh).material;
