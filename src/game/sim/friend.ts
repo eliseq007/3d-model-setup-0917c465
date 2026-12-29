@@ -2,8 +2,11 @@ import { standIn, type RoomId } from "./collision";
 
 /** Aly, Elise's friend: she is on the living room sofa when Elise comes back from the store. */
 export const FRIEND_ROOM: RoomId = "living";
-/** Where she sits: the middle of the sofa, facing the coffee table (-X). */
-export const SEAT = { x: 1.08, z: 1.87, yaw: -Math.PI / 2 };
+/**
+ * Where she sits: the middle of the sofa, facing the coffee table (-X). x puts her knees just
+ * past the front edge of the cushion; further back (larger x) her shins go through it.
+ */
+export const SEAT = { x: 0.84, z: 1.87, yaw: -Math.PI / 2 };
 /** She stays seated this long after Elise walks in. */
 export const SIT_SECONDS = 3;
 /** Length of her "standing from seated" clip. */
