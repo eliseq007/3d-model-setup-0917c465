@@ -8,15 +8,18 @@ import {
   canCheckFridge,
   canGetFood,
   canPay,
+  canTalkFromWrongSide,
   changeClothes,
   checkFridge,
   createStory,
   currentLine,
   getFood,
+  meetFriend,
   payCashier,
   refuseCloset,
   refuseGoingOut,
   stepFridgeScene,
+  talkFromWrongSide,
 } from "@/game/sim/story";
 
 describe("opening dialogue", () => {
@@ -261,5 +264,63 @@ describe("shopping in the store", () => {
   it("does not let her walk through the cashier", () => {
     expect(circleBlocked(4.85, 2.21, PLAYER_RADIUS, "store")).toBe(true);
     expect(circleBlocked(5.3, 2.21, PLAYER_RADIUS, "store")).toBe(false);
+  });
+});
+
+describe("the cashier's own side of the counter", () => {
+  it("has him send her round, from anywhere between (4.92, 1.39) and (5.41, 1.79)", () => {
+    for (const [x, z] of [[4.92, 1.39], [5.41, 1.79], [5.1, 1.6]] as const) {
+      const s = createStory();
+      advanceDialogue(s);
+      advanceDialogue(s);
+      expect(canTalkFromWrongSide(s, "store", x, z)).toBe(true);
+      expect(talkFromWrongSide(s, "store", x, z)).toBe(true);
+      expect(currentLine(s)).toEqual({ speaker: "Cashier", text: "Maybe you should get on the right side first.." });
+      advanceDialogue(s);
+      expect(currentLine(s)).toBeNull();
+    }
+  });
+
+  it("says nothing outside that floor, or in another room", () => {
+    const s = createStory();
+    advanceDialogue(s);
+    advanceDialogue(s);
+    expect(talkFromWrongSide(s, "store", 4.9, 1.6)).toBe(false);
+    expect(talkFromWrongSide(s, "store", 5.1, 1.8)).toBe(false);
+    expect(talkFromWrongSide(s, "living", 5.1, 1.6)).toBe(false);
+    expect(currentLine(s)).toBeNull();
+  });
+
+  it("does not pay for her food", () => {
+    const s = createStory();
+    advanceDialogue(s);
+    advanceDialogue(s);
+    s.quests = [
+      { id: "food", title: "Get some food", done: true },
+      { id: "pay", title: "Pay at the cash register", done: false },
+    ];
+    talkFromWrongSide(s, "store", 5.1, 1.6);
+    advanceDialogue(s);
+    expect(s.quests.map((q) => q.done)).toEqual([true, false]);
+  });
+});
+
+describe("talking to Aly", () => {
+  it("runs the three lines in order, once, and then lets her leave", () => {
+    const s = createStory();
+    advanceDialogue(s);
+    expect(meetFriend(s)).toBe(false); // Elise is still talking
+    advanceDialogue(s);
+    expect(meetFriend(s)).toBe(true);
+    expect(currentLine(s)).toEqual({ speaker: "Aly", text: "Oh, don't mind me, I just had to take a washroom break" });
+    advanceDialogue(s);
+    expect(currentLine(s)).toEqual({ speaker: "Elise", text: "What?! My apartment is not your personal washroom." });
+    advanceDialogue(s);
+    expect(currentLine(s)).toEqual({ speaker: "Aly", text: "Yes, yes. Thanks though. See you later." });
+    expect(s.friendTalk).toBe("talking");
+    advanceDialogue(s);
+    expect(currentLine(s)).toBeNull();
+    expect(s.friendTalk).toBe("done");
+    expect(meetFriend(s)).toBe(false);
   });
 });

@@ -34,6 +34,16 @@ export const CASHIER_LINES: DialogueLine[] = [
 ];
 /** What she says when she comes home and finds Aly on the sofa. */
 export const HOME_LINES: DialogueLine[] = [{ speaker: "Elise", text: "Aly? What are you doing here" }];
+/** What the two of them say once Aly has walked over; after the last line she leaves by the front door. */
+export const ALY_LINES: DialogueLine[] = [
+  { speaker: "Aly", text: "Oh, don't mind me, I just had to take a washroom break" },
+  { speaker: "Elise", text: "What?! My apartment is not your personal washroom." },
+  { speaker: "Aly", text: "Yes, yes. Thanks though. See you later." },
+];
+/** What the cashier says when she talks to him from his own side of the counter. */
+export const WRONG_SIDE_LINES: DialogueLine[] = [
+  { speaker: "Cashier", text: "Maybe you should get on the right side first.." },
+];
 /** The quest the opening dialogue hands out. */
 export const FRIDGE_QUEST = "Check the fridge";
 /** The quests she gets once she has talked at the fridge. */
@@ -62,13 +72,15 @@ export interface Story {
   fridgeScene: number | null;
   /** True once she has opened the fridge: only then does the closet let her change. */
   fridgeChecked: boolean;
+  /** Her talk with Aly, which starts once Aly has walked over: when it is done, Aly leaves. */
+  friendTalk: "before" | "talking" | "done";
 }
 
 /** The clip stops here and holds until she has finished talking. */
 export const FRIDGE_FREEZE_SECONDS = 3.4;
 
 export function createStory(): Story {
-  return { script: INTRO_LINES, line: 0, quests: [], fridgeScene: null, fridgeChecked: false };
+  return { script: INTRO_LINES, line: 0, quests: [], fridgeScene: null, fridgeChecked: false, friendTalk: "before" };
 }
 
 export function currentLine(s: Story): DialogueLine | null {
@@ -98,7 +110,18 @@ export function advanceDialogue(s: Story): void {
     ];
   } else if (s.script === CASHIER_LINES) {
     s.quests = [{ id: "home", title: HOME_QUEST, done: false }];
+  } else if (s.script === ALY_LINES) {
+    s.friendTalk = "done";
   }
+}
+
+/** Aly has walked over to her: the two of them talk, once. Waits while another line is still on screen. */
+export function meetFriend(s: Story): boolean {
+  if (s.friendTalk !== "before" || s.line !== null) return false;
+  s.friendTalk = "talking";
+  s.script = ALY_LINES;
+  s.line = 0;
+  return true;
 }
 
 export function findQuest(s: Story, id: QuestId): Quest | null {
@@ -191,6 +214,25 @@ export const CASHIER = {
   zone: { minX: 2.35, maxX: 2.8, minZ: 1.71, maxZ: 2.91 },
   icon: { x: 4.75, y: 1.45, z: 2.21 },
 };
+
+/** The cashier's own side of the counter, beside him: talking to him from here does not count as paying. */
+export const WRONG_SIDE: Spot = {
+  room: "store",
+  zone: { minX: 4.92, maxX: 5.41, minZ: 1.39, maxZ: 1.79 },
+  icon: CASHIER.icon,
+};
+
+export function canTalkFromWrongSide(s: Story, room: RoomId, x: number, z: number): boolean {
+  return s.line === null && inSpot(WRONG_SIDE, room, x, z);
+}
+
+/** One press of E behind the counter: he sends her round to the front. Nothing else changes. */
+export function talkFromWrongSide(s: Story, room: RoomId, x: number, z: number): boolean {
+  if (!canTalkFromWrongSide(s, room, x, z)) return false;
+  s.script = WRONG_SIDE_LINES;
+  s.line = 0;
+  return true;
+}
 
 export function canGetFood(s: Story, room: RoomId, x: number, z: number): boolean {
   const quest = findQuest(s, "food");

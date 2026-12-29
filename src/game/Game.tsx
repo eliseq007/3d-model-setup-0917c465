@@ -11,7 +11,7 @@ import { addJiggleBones, stepJiggle } from "./jiggle";
 import { FridgeScene, frameFridgeScene } from "./FridgeScene";
 import { ClosetScene, frameClosetScene } from "./ClosetScene";
 import { Friend, frameFriendScene } from "./Friend";
-import { createFriend, friendBusy, skipFriend, stepFriend, visit, type Friend as FriendState } from "./sim/friend";
+import { createFriend, friendBusy, friendLeaving, leave, skipFriend, stepFriend, visit, type Friend as FriendState } from "./sim/friend";
 import {
   CLOSET,
   OUTFITS,
@@ -40,16 +40,19 @@ import {
   canCheckFridge,
   canGetFood,
   canPay,
+  canTalkFromWrongSide,
   changeClothes,
   checkFridge,
   createStory,
   currentLine,
   getFood,
+  meetFriend,
   payCashier,
   refuseCloset,
   refuseGoingOut,
   skipFridgeScene,
   stepFridgeScene,
+  talkFromWrongSide,
   type Story,
 } from "./sim/story";
 
@@ -331,6 +334,8 @@ function Stepper({
   onClosetOpen,
   onClosetFade,
   onCutscene,
+  onFriendTalk,
+  onFriendExit,
 }: {
   game: GameState;
   onReady: () => void;
@@ -346,7 +351,12 @@ function Stepper({
   onClosetFade: (dark: boolean) => void;
   /** True when a cutscene that can be skipped starts, false when it ends. */
   onCutscene: (playing: boolean) => void;
+  /** Aly has walked over and starts to talk. */
+  onFriendTalk: () => void;
+  /** Aly is at the front door, about to be gone. */
+  onFriendExit: () => void;
 }) {
+  const friendPhase = useRef(game.friend.phase);
   const skippable = useRef(false);
   const closetPhase = useRef(game.closet.phase);
   const inScene = useRef(false);
@@ -367,6 +377,15 @@ function Stepper({
     const fridgeScene = game.story.fridgeScene !== null;
     const closetScene = game.closet.phase !== "closed";
     stepFriend(game.friend, Math.min(rawDelta, 0.25));
+    if (game.friend.phase === "arrived") {
+      // She has walked over: they talk, and after the last line she leaves.
+      if (meetFriend(game.story)) onFriendTalk();
+      else if (game.story.friendTalk === "done") leave(game.friend, game.player);
+    }
+    if (game.friend.phase !== friendPhase.current) {
+      friendPhase.current = game.friend.phase;
+      if (game.friend.phase === "exiting") onFriendExit();
+    }
     const friendScene = friendBusy(game.friend);
     const scene = fridgeScene || closetScene || friendScene;
     const canSkip = fridgeScene || closetClipPlaying(game.closet) || friendScene;
@@ -376,8 +395,8 @@ function Stepper({
     }
     if (game.fridge) game.fridge.visible = !fridgeScene;
     if (game.wardrobe) game.wardrobe.visible = !closetScene;
-    // She stands still while a door opens, while she is talking and during a cutscene.
-    const locked = game.travelling || game.story.line !== null || scene;
+    // She stands still while a door opens, while she is talking, during a cutscene and while Aly walks out.
+    const locked = game.travelling || game.story.line !== null || scene || friendLeaving(game.friend);
     const input = locked ? { fwd: 0, strafe: 0, sprint: false } : {
       fwd: (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0) - (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0),
       strafe:
@@ -426,7 +445,7 @@ function Stepper({
     const fridge = !door && canCheckFridge(game.story, p.room, p.x, p.z);
     const closet = !door && !fridge && !locked && canOpenCloset(game.closet, p.room, p.x, p.z);
     const ramen = !door && !locked && canGetFood(game.story, p.room, p.x, p.z);
-    const cashier = !door && !locked && canPay(game.story, p.room, p.x, p.z);
+    const cashier = !door && !locked && (canPay(game.story, p.room, p.x, p.z) || canTalkFromWrongSide(game.story, p.room, p.x, p.z));
     const target = door ? door.icon : fridge ? FRIDGE.icon : closet ? CLOSET.icon : ramen ? RAMEN.icon : cashier ? CASHIER.icon : null;
     const near = target !== null;
     const icon = doorIcon.current;
@@ -577,6 +596,9 @@ export function Game() {
         if (!talking && payCashier(game.story, p.room, p.x, p.z)) {
           p.yaw = Math.PI / 2; // she turns to the cashier
           talking = true;
+        } else if (!talking && talkFromWrongSide(game.story, p.room, p.x, p.z)) {
+          p.yaw = Math.atan2(CASHIER.stand.x - p.x, CASHIER.stand.z - p.z);
+          talking = true;
         }
         if (talking) {
           game.keys.clear();
@@ -694,6 +716,12 @@ export function Game() {
     else timers.current.push(setTimeout(() => setChanging(false), CHANGE_DARK_MS));
   };
 
+  // Aly goes out by the front door: the screen dips dark as it does for any door, and she is gone when it clears.
+  const friendExit = () => {
+    setTravel(true);
+    timers.current.push(setTimeout(() => setTravel(false), DOOR_FADE_MS));
+  };
+
   // The bar is full: the screen dips dark, she steps into the next room behind it, and it clears.
   const openDoor = () => {
     if (game.travelling) return;
@@ -793,6 +821,11 @@ export function Game() {
           onClosetOpen={() => setClosetOpen(true)}
           onClosetFade={closetFade}
           onCutscene={setCutscene}
+          onFriendTalk={() => {
+            game.keys.clear();
+            setLine(currentLine(game.story));
+          }}
+          onFriendExit={friendExit}
           onReady={() => {
             if (wrap.current) wrap.current.dataset["sceneReady"] = "1";
             setReady(true);

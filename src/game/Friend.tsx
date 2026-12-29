@@ -33,7 +33,7 @@ export function frameFriendScene(camera: THREE.PerspectiveCamera): void {
   }
 }
 
-/** Aly: seated on the sofa, standing up, walking over, then standing by Elise. Only draws the sim's state. */
+/** Aly: seated on the sofa, standing up, walking over, standing by Elise, then walking out. Only draws the sim's state. */
 export function Friend({
   friend,
   player,
@@ -91,13 +91,13 @@ export function Friend({
   useFrame((_, rawDelta) => {
     const g = group.current;
     if (!g) return;
-    g.visible = warmUp || (friend.phase !== "away" && player.room === FRIEND_ROOM);
+    g.visible = warmUp || (friend.phase !== "away" && friend.phase !== "gone" && player.room === FRIEND_ROOM);
     if (!g.visible) return;
     const seated = friend.phase === "away" || friend.phase === "seated";
     g.position.set(friend.x, seated ? SEAT_LIFT : friend.phase === "standing" ? SEAT_LIFT * (1 - friend.t / 0.6 > 0 ? 1 - friend.t / 0.6 : 0) : 0, friend.z);
     g.rotation.y = friend.yaw + FACING;
 
-    const want = seated ? rig.sit : friend.phase === "standing" ? rig.stand : friend.phase === "walking" ? rig.walk : rig.idle;
+    const want = seated ? rig.sit : friend.phase === "standing" ? rig.stand : friend.phase === "walking" || friend.phase === "leaving" ? rig.walk : rig.idle;
     if (want && want !== current.current) {
       current.current?.fadeOut(FADE);
       want.reset().setEffectiveWeight(1).fadeIn(FADE).play();

@@ -21,9 +21,19 @@ export const FRIEND_RADIUS = 0.2;
 /** The end of the gap between the sofa and the coffee table: she walks here first, then to Elise. */
 export const AISLE_END = { x: 0.45, z: 3.05 };
 
+/** The front door she leaves by: the middle of the doorway, and how far to either side she may stand. */
+export const EXIT = { x: -0.89, z: 4.15, side: 0.47 };
+/** She keeps at least this far from Elise on her way out. */
+export const EXIT_CLEARANCE = 0.45;
+/** How long she stands at the door before she is gone: the screen dips dark over this time. */
+export const EXIT_SECONDS = 0.15;
+
 export interface Friend {
-  /** away: not in the flat yet. seated, standing, walking: her arrival scene. arrived: she stands by Elise. */
-  phase: "away" | "seated" | "standing" | "walking" | "arrived";
+  /**
+   * away: not in the flat yet. seated, standing, walking: her arrival scene. arrived: she stands by Elise.
+   * leaving: she walks to the front door. exiting: she is at the door. gone: she has left for good.
+   */
+  phase: "away" | "seated" | "standing" | "walking" | "arrived" | "leaving" | "exiting" | "gone";
   /** Seconds into the current phase. */
   t: number;
   x: number;
@@ -70,44 +80,29 @@ export function visit(f: Friend, target: { x: number; z: number }): boolean {
   return true;
 }
 
-function arrive(f: Friend): void {
-  const stop = f.path[f.path.length - 1];
-  if (stop) {
-    f.x = stop.x;
-    f.z = stop.z;
-  }
-  f.path = [];
-  f.yaw = Math.atan2(f.target.x - f.x, f.target.z - f.z);
-  f.phase = "arrived";
-  f.t = 0;
-  // From now on she is in the way like anybody else.
-  standIn("friend", { room: FRIEND_ROOM, x: f.x, z: f.z, radius: FRIEND_RADIUS });
+/** True while she walks out: Elise waits, with her usual camera. */
+export function friendLeaving(f: Friend): boolean {
+  return f.phase === "leaving" || f.phase === "exiting";
 }
 
 /**
- * Advance her scene: seated for 3 s, then she stands up, then she walks to Elise.
- * Returns true once, on the step she arrives.
+ * The talk is over: she walks to the front door. With Elise standing in the doorway she goes
+ * to the side of it nearer to herself. Returns true when she sets off.
  */
-export function stepFriend(f: Friend, dt: number): boolean {
-  if (!friendBusy(f)) return false;
-  f.t += dt;
-  if (f.phase === "seated") {
-    if (f.t >= SIT_SECONDS) {
-      f.phase = "standing";
-      f.t = 0;
-    }
-    return false;
-  }
-  if (f.phase === "standing") {
-    const along = standAdvance(f.t);
-    f.x = SEAT.x + Math.sin(SEAT.yaw) * along;
-    f.z = SEAT.z + Math.cos(SEAT.yaw) * along;
-    if (f.t >= STAND_SECONDS) {
-      f.phase = "walking";
-      f.t = 0;
-    }
-    return false;
-  }
+export function leave(f: Friend, elise: { x: number; z: number }): boolean {
+  if (f.phase !== "arrived") return false;
+  const near = f.x >= EXIT.x ? 1 : -1;
+  const spots = [0, near, -near].map((k) => ({ x: EXIT.x + k * EXIT.side, z: EXIT.z }));
+  const free = spots.find((s) => Math.hypot(s.x - elise.x, s.z - elise.z) >= EXIT_CLEARANCE);
+  f.path = [free ?? { x: EXIT.x, z: EXIT.z }];
+  f.phase = "leaving";
+  f.t = 0;
+  standIn("friend", null);
+  return true;
+}
+
+/** Walk along her path. Returns true on the step she reaches its last point. */
+function walk(f: Friend, dt: number): boolean {
   let left = FRIEND_WALK_SPEED * dt;
   for (let next = f.path[0]; next && left > 0; next = f.path[0]) {
     const dx = next.x - f.x;
@@ -129,6 +124,66 @@ export function stepFriend(f: Friend, dt: number): boolean {
     if (f.path.length === 1) break;
     f.path.shift();
   }
+  return true;
+}
+
+function arrive(f: Friend): void {
+  const stop = f.path[f.path.length - 1];
+  if (stop) {
+    f.x = stop.x;
+    f.z = stop.z;
+  }
+  f.path = [];
+  f.yaw = Math.atan2(f.target.x - f.x, f.target.z - f.z);
+  f.phase = "arrived";
+  f.t = 0;
+  // From now on she is in the way like anybody else.
+  standIn("friend", { room: FRIEND_ROOM, x: f.x, z: f.z, radius: FRIEND_RADIUS });
+}
+
+/**
+ * Advance her scene: seated for 3 s, then she stands up, then she walks to Elise. Later, on
+ * her way out, she walks to the door, stands there a moment and is gone.
+ * Returns true once, on the step she arrives at Elise.
+ */
+export function stepFriend(f: Friend, dt: number): boolean {
+  if (f.phase === "leaving") {
+    f.t += dt;
+    if (walk(f, dt)) {
+      f.path = [];
+      f.phase = "exiting";
+      f.t = 0;
+    }
+    return false;
+  }
+  if (f.phase === "exiting") {
+    f.t += dt;
+    if (f.t >= EXIT_SECONDS) {
+      f.phase = "gone";
+      f.t = 0;
+    }
+    return false;
+  }
+  if (!friendBusy(f)) return false;
+  f.t += dt;
+  if (f.phase === "seated") {
+    if (f.t >= SIT_SECONDS) {
+      f.phase = "standing";
+      f.t = 0;
+    }
+    return false;
+  }
+  if (f.phase === "standing") {
+    const along = standAdvance(f.t);
+    f.x = SEAT.x + Math.sin(SEAT.yaw) * along;
+    f.z = SEAT.z + Math.cos(SEAT.yaw) * along;
+    if (f.t >= STAND_SECONDS) {
+      f.phase = "walking";
+      f.t = 0;
+    }
+    return false;
+  }
+  if (!walk(f, dt)) return false;
   arrive(f);
   return true;
 }
