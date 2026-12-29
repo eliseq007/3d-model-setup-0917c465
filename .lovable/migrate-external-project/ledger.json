@@ -1,0 +1,86 @@
+[
+ {
+  "capability": "code",
+  "source": "GitHub eliseq007/3d-model-setup (a Lovable TanStack Start project, same template revision): React Three Fiber game on the single route /, rules in src/game/sim, vitest tests",
+  "outcome": "migrate",
+  "status": "pending",
+  "next_action": "copy, install, build"
+ },
+ {
+  "capability": "3d model assets",
+  "source": "GitHub eliseq007/3d-model-setup: 12 models, 3 outfit pictures, title and loading images, plain files under public/",
+  "outcome": "migrate",
+  "status": "pending",
+  "next_action": "copy and check each is served"
+ },
+ {
+  "capability": "schema",
+  "source": "none detected",
+  "outcome": "not applicable",
+  "status": "verified",
+  "next_action": null
+ },
+ {
+  "capability": "records",
+  "source": "none detected",
+  "outcome": "not applicable",
+  "status": "verified",
+  "next_action": null
+ },
+ {
+  "capability": "auth identities",
+  "source": "none detected",
+  "outcome": "not applicable",
+  "status": "verified",
+  "next_action": null
+ },
+ {
+  "capability": "authorization",
+  "source": "none detected",
+  "outcome": "not applicable",
+  "status": "verified",
+  "next_action": null
+ },
+ {
+  "capability": "external providers",
+  "source": "none detected; Google Fonts link only",
+  "outcome": "not applicable",
+  "status": "verified",
+  "next_action": null
+ },
+ {
+  "capability": "public endpoints, callbacks, webhooks",
+  "source": "none detected",
+  "outcome": "not applicable",
+  "status": "verified",
+  "next_action": null
+ },
+ {
+  "capability": "schedules",
+  "source": "none detected",
+  "outcome": "not applicable",
+  "status": "verified",
+  "next_action": null
+ },
+ {
+  "capability": "secrets",
+  "source": "none detected",
+  "outcome": "not applicable",
+  "status": "verified",
+  "next_action": null
+ },
+ {
+  "capability": "cutover",
+  "source": "none detected",
+  "outcome": "not applicable",
+  "status": "verified",
+  "next_action": null
+ },
+ {
+  "capability": "verification",
+  "source": "build log, unit tests, browser run",
+  "outcome": "verify",
+  "status": "pending",
+  "next_action": "run checks"
+ }
+]
